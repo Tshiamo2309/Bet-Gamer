@@ -2,15 +2,12 @@
 -- ============================================================
 -- BET GAMER
 -- Initial Database Foundation
--- Version: 001
+-- Version: 001 - Corrected and Repeatable
 -- ============================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- ============================================================
 -- 1. DATA SOURCES
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.data_sources (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     source_name TEXT NOT NULL UNIQUE,
@@ -21,10 +18,7 @@ CREATE TABLE IF NOT EXISTS public.data_sources (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ============================================================
--- 2. DATA COLLECTION HISTORY
--- ============================================================
-
+-- 2. COLLECTION HISTORY
 CREATE TABLE IF NOT EXISTS public.collection_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     data_source_id UUID REFERENCES public.data_sources(id),
@@ -37,10 +31,7 @@ CREATE TABLE IF NOT EXISTS public.collection_runs (
     completed_at TIMESTAMPTZ
 );
 
--- ============================================================
 -- 3. COMPETITIONS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.competitions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     competition_name TEXT NOT NULL,
@@ -59,10 +50,7 @@ CREATE TABLE IF NOT EXISTS public.competitions (
     UNIQUE (competition_name, country, season)
 );
 
--- ============================================================
 -- 4. TEAMS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.teams (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_name TEXT NOT NULL,
@@ -73,10 +61,7 @@ CREATE TABLE IF NOT EXISTS public.teams (
     UNIQUE (team_name, country)
 );
 
--- ============================================================
 -- 5. FIXTURES AND RESULTS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.fixtures (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     competition_id UUID NOT NULL REFERENCES public.competitions(id),
@@ -95,10 +80,7 @@ CREATE TABLE IF NOT EXISTS public.fixtures (
     CHECK (away_score IS NULL OR away_score >= 0)
 );
 
--- ============================================================
 -- 6. TEAM MATCH STATISTICS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.team_match_stats (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     fixture_id UUID NOT NULL REFERENCES public.fixtures(id) ON DELETE CASCADE,
@@ -117,10 +99,7 @@ CREATE TABLE IF NOT EXISTS public.team_match_stats (
     UNIQUE (fixture_id, team_id)
 );
 
--- ============================================================
 -- 7. BOOKMAKER ODDS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.bookmaker_odds (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     fixture_id UUID NOT NULL REFERENCES public.fixtures(id) ON DELETE CASCADE,
@@ -140,10 +119,7 @@ CREATE TABLE IF NOT EXISTS public.bookmaker_odds (
     ))
 );
 
--- ============================================================
 -- 8. PREDICTIONS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.predictions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     fixture_id UUID NOT NULL REFERENCES public.fixtures(id) ON DELETE CASCADE,
@@ -166,10 +142,7 @@ CREATE TABLE IF NOT EXISTS public.predictions (
     ))
 );
 
--- ============================================================
 -- 9. BETTING RECORDS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.bets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     bet_reference TEXT UNIQUE,
@@ -185,10 +158,7 @@ CREATE TABLE IF NOT EXISTS public.bets (
     CHECK (stake > 0)
 );
 
--- ============================================================
 -- 10. BET SELECTIONS
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS public.bet_selections (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     bet_id UUID NOT NULL REFERENCES public.bets(id) ON DELETE CASCADE,
@@ -207,10 +177,7 @@ CREATE TABLE IF NOT EXISTS public.bet_selections (
     ))
 );
 
--- ============================================================
 -- 11. INDEXES
--- ============================================================
-
 CREATE INDEX IF NOT EXISTS idx_competitions_active
 ON public.competitions(is_active, country);
 
@@ -238,10 +205,7 @@ ON public.bets(status);
 CREATE INDEX IF NOT EXISTS idx_collection_runs_source
 ON public.collection_runs(data_source_id, started_at DESC);
 
--- ============================================================
 -- 12. PRIVATE DATABASE ACCESS
--- ============================================================
-
 ALTER TABLE public.data_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.collection_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.competitions ENABLE ROW LEVEL SECURITY;
@@ -253,6 +217,7 @@ ALTER TABLE public.predictions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bet_selections ENABLE ROW LEVEL SECURITY;
 
+-- 13. CREATE POLICIES SAFELY
 DO $$
 DECLARE
     table_name TEXT;
@@ -271,6 +236,12 @@ BEGIN
     ]
     LOOP
         EXECUTE FORMAT(
+            'DROP POLICY IF EXISTS "Private authenticated access"
+             ON public.%I',
+            table_name
+        );
+
+        EXECUTE FORMAT(
             'CREATE POLICY "Private authenticated access"
              ON public.%I
              FOR ALL
@@ -283,5 +254,5 @@ BEGIN
 END $$;
 
 -- ============================================================
--- END OF INITIAL DATABASE FOUNDATION
+-- END OF MIGRATION
 -- ============================================================

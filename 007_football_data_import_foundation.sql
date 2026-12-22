@@ -3,17 +3,8 @@
 -- BET GAMER
 -- MIGRATION 007: FOOTBALL DATA IMPORT FOUNDATION
 -- ============================================================
--- Purpose:
--- 1. Track individual competition seasons.
--- 2. Track processed data import batches.
--- 3. Track source-specific fixture identities.
--- 4. Store half-time scores.
--- 5. Prevent duplicate source match records.
---
--- Original CSV files are NOT stored.
--- Existing tables and records are preserved.
--- ============================================================
 
+BEGIN;
 
 -- ============================================================
 -- 1. COMPETITION SEASONS
@@ -67,7 +58,6 @@ CREATE TABLE public.competition_seasons (
         UNIQUE (id, competition_id)
 );
 
-
 CREATE INDEX idx_competition_seasons_competition
     ON public.competition_seasons (competition_id);
 
@@ -76,26 +66,30 @@ CREATE INDEX idx_competition_seasons_status
 
 
 -- ============================================================
--- 2. ADD SEASON AND HALF-TIME SCORES TO FIXTURES
+-- 2. FIXTURES: SEASON AND HALF-TIME SCORES
 -- ============================================================
 
 ALTER TABLE public.fixtures
-    ADD COLUMN IF NOT EXISTS competition_season_id UUID;
+    ADD COLUMN competition_season_id UUID;
 
 ALTER TABLE public.fixtures
-    ADD COLUMN IF NOT EXISTS halftime_home_score INTEGER;
+    ADD COLUMN halftime_home_score INTEGER;
 
 ALTER TABLE public.fixtures
-    ADD COLUMN IF NOT EXISTS halftime_away_score INTEGER;
+    ADD COLUMN halftime_away_score INTEGER;
 
+-- Required for composite foreign-key validation.
 
--- Ensure the season belongs to the same competition.
+ALTER TABLE public.fixtures
+    ADD CONSTRAINT unique_fixture_competition_reference
+    UNIQUE (id, competition_id);
+
+-- A fixture's season must belong to its competition.
 
 ALTER TABLE public.fixtures
     ADD CONSTRAINT fixtures_season_competition_fkey
     FOREIGN KEY (competition_season_id, competition_id)
     REFERENCES public.competition_seasons (id, competition_id);
-
 
 ALTER TABLE public.fixtures
     ADD CONSTRAINT fixtures_halftime_home_score_check
@@ -110,7 +104,6 @@ ALTER TABLE public.fixtures
         halftime_away_score IS NULL
         OR halftime_away_score >= 0
     );
-
 
 CREATE INDEX idx_fixtures_season
     ON public.fixtures (competition_season_id);
@@ -129,8 +122,7 @@ CREATE TABLE public.data_import_batches (
     competition_id UUID NOT NULL
         REFERENCES public.competitions(id),
 
-    competition_season_id UUID NOT NULL
-        REFERENCES public.competition_seasons(id),
+    competition_season_id UUID NOT NULL,
 
     collection_run_id UUID
         REFERENCES public.collection_runs(id)
@@ -169,9 +161,12 @@ CREATE TABLE public.data_import_batches (
             AND records_imported >= 0
             AND records_rejected >= 0
             AND records_duplicated >= 0
-        )
-);
+        ),
 
+    CONSTRAINT import_batch_season_competition_fkey
+        FOREIGN KEY (competition_season_id, competition_id)
+        REFERENCES public.competition_seasons (id, competition_id)
+);
 
 CREATE INDEX idx_import_batches_source
     ON public.data_import_batches (
@@ -202,15 +197,14 @@ CREATE INDEX idx_import_batches_checksum
 CREATE TABLE public.fixture_source_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    fixture_id UUID NOT NULL
-        REFERENCES public.fixtures(id)
-        ON DELETE CASCADE,
+    fixture_id UUID NOT NULL,
+
+    competition_id UUID NOT NULL,
 
     data_source_id UUID NOT NULL
         REFERENCES public.data_sources(id),
 
-    competition_season_id UUID NOT NULL
-        REFERENCES public.competition_seasons(id),
+    competition_season_id UUID NOT NULL,
 
     import_batch_id UUID
         REFERENCES public.data_import_batches(id)
@@ -231,10 +225,24 @@ CREATE TABLE public.fixture_source_records (
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
-    CONSTRAINT unique_source_match
-        UNIQUE (data_source_id, source_match_key)
-);
+    -- Prevent the same source match being registered twice.
 
+    CONSTRAINT unique_source_match
+        UNIQUE (data_source_id, source_match_key),
+
+    -- Ensure the fixture belongs to the recorded competition.
+
+    CONSTRAINT source_record_fixture_competition_fkey
+        FOREIGN KEY (fixture_id, competition_id)
+        REFERENCES public.fixtures (id, competition_id)
+        ON DELETE CASCADE,
+
+    -- Ensure the season belongs to that competition.
+
+    CONSTRAINT source_record_season_competition_fkey
+        FOREIGN KEY (competition_season_id, competition_id)
+        REFERENCES public.competition_seasons (id, competition_id)
+);
 
 CREATE INDEX idx_fixture_source_records_fixture
     ON public.fixture_source_records (fixture_id);
@@ -306,6 +314,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE
     ON public.fixture_source_records
     TO authenticated;
 
+
+COMMIT;
 
 -- ============================================================
 -- END OF MIGRATION 007

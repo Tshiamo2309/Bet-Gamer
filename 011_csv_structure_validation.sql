@@ -1,4 +1,3 @@
-
 CREATE OR REPLACE FUNCTION public.validate_csv_import_structure(
     p_import_batch_id UUID
 )
@@ -15,6 +14,8 @@ DECLARE
     v_row RECORD;
     v_key TEXT;
     v_errors JSONB;
+    v_column_count INTEGER;
+
     v_required_fields TEXT[] := ARRAY[
         'Div',
         'Date',
@@ -37,34 +38,48 @@ BEGIN
         v_errors := '[]'::JSONB;
 
         IF jsonb_typeof(v_row.raw_row) <> 'object' THEN
+
             v_errors := v_errors || jsonb_build_array(
                 jsonb_build_object(
                     'code', 'INVALID_ROW_FORMAT',
                     'message', 'CSV row must be stored as a JSON object.'
                 )
             );
+
         ELSE
-            IF jsonb_object_length(v_row.raw_row) <> 114 THEN
+
+            SELECT COUNT(*)::INTEGER
+            INTO v_column_count
+            FROM jsonb_object_keys(v_row.raw_row);
+
+            IF v_column_count <> 114 THEN
+
                 v_errors := v_errors || jsonb_build_array(
                     jsonb_build_object(
                         'code', 'INVALID_COLUMN_COUNT',
                         'expected', 114,
-                        'actual', jsonb_object_length(v_row.raw_row)
+                        'actual', v_column_count
                     )
                 );
+
             END IF;
 
             FOREACH v_key IN ARRAY v_required_fields
             LOOP
+
                 IF NOT (v_row.raw_row ? v_key) THEN
+
                     v_errors := v_errors || jsonb_build_array(
                         jsonb_build_object(
                             'code', 'MISSING_REQUIRED_FIELD',
                             'field', v_key
                         )
                     );
+
                 END IF;
+
             END LOOP;
+
         END IF;
 
         UPDATE public.csv_import_staging
@@ -77,6 +92,7 @@ BEGIN
             validation_errors = v_errors,
             validated_at = NOW()
         WHERE id = v_row.id;
+
     END LOOP;
 
     RETURN QUERY
@@ -90,5 +106,6 @@ BEGIN
         )::BIGINT
     FROM public.csv_import_staging
     WHERE import_batch_id = p_import_batch_id;
+
 END;
 $$;

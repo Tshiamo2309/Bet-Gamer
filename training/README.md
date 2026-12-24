@@ -32,3 +32,16 @@ The database exposes two read-only, security-invoker views built from the approv
 - `public.team_season_statistics`: the same core statistics split by season.
 
 Both views use only rows marked `included_in_training = true`, require complete scores, and explicitly exclude any record whose source list contains `football_data_co_uk`. They are derived views; they do not alter the canonical audit records, production fixtures, or prediction tables. Access is restricted to the read-only `bet_gamer_training_reader` database role. The views are intended as historical descriptive features and must not be used to leak holdout-season outcomes into chronological model evaluation.
+
+
+## Prediction engine
+
+`training/prediction_engine.py` converts expected home and away goals into:
+- Home/draw/away probabilities (1X2).
+- Over/under probabilities for 0.5 through 4.5 total goals.
+- Both-teams-to-score yes/no probabilities.
+- The five most likely correct scores.
+
+The engine is pure calculation code and does not write to the database, publish dashboard predictions, or place bets. The 1X2, totals, and BTTS probabilities are calculated from independent Poisson goal counts. Correct-score rankings use a 0–12 goal grid and normalise the tiny probability tail outside that grid.
+
+The GitHub Actions training workflow runs unit tests for probability consistency before fitting the model. These calculations are candidate outputs, not proof of profitable betting performance.

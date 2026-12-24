@@ -84,6 +84,30 @@ def main() -> None:
 
     with psycopg.connect(DB_URL, connect_timeout=20) as conn:
         with conn.cursor() as cur:
+            cur.execute("""
+                select current_user,
+                       has_table_privilege(current_user, 'public.data_import_batches', 'INSERT'),
+                       has_table_privilege(current_user, 'public.data_import_batches', 'SELECT'),
+                       has_table_privilege(current_user, 'public.csv_import_staging', 'INSERT'),
+                       has_table_privilege(current_user, 'public.csv_import_staging', 'SELECT')
+            """)
+            db_role, batch_insert, batch_select, staging_insert, staging_select = cur.fetchone()
+            print(json.dumps({
+                "database_role": db_role,
+                "permissions": {
+                    "data_import_batches_insert": batch_insert,
+                    "data_import_batches_select": batch_select,
+                    "csv_import_staging_insert": staging_insert,
+                    "csv_import_staging_select": staging_select,
+                },
+                "preflight": "diagnostic_only"
+            }), flush=True)
+            if not all((batch_insert, batch_select, staging_insert, staging_select)):
+                raise PermissionError(
+                    f"Database role {db_role!r} lacks required staging-table privileges; "
+                    "no staging writes attempted."
+                )
+
             for (source, code), rows in sorted(groups.items()):
                 cfg = SOURCES[source]
                 competition_id, season_id = cfg["competitions"][code]

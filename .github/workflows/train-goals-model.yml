@@ -40,7 +40,7 @@ jobs:
       - name: Publish Over and Under probabilities to Supabase
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          SUPABASE_PREDICTION_DB_URL: ${{ secrets.SUPABASE_PREDICTION_DB_URL }}
+          SUPABASE_PREDICTION_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m training.publish_staged_fixture_predictions
       - name: Upload model, evaluation and publication report
         uses: actions/upload-artifact@v4

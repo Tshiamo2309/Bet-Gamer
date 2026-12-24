@@ -67,7 +67,7 @@ def build_pre_match_features(df: pd.DataFrame) -> pd.DataFrame:
             def team_means(key):
                 h = list(team_history[key])
                 if not h:
-                    return comp_home if key == home_key else comp_away, comp_away if key == home_key else comp_home, 0, 0, 0, 0
+                    return (comp_home, comp_away, comp_home, comp_away, 0, 0) if key == home_key else (comp_away, comp_home, comp_away, comp_home, 0, 0)
                 last5 = h[-5:]
                 last10 = h[-10:]
                 return (

@@ -2,6 +2,11 @@ name: Validate Staged Fixture Candidates
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ingestion/validate_staged_fixtures.py"
+      - ".github/workflows/validate-staged-fixtures.yml"
 
 permissions:
   contents: read

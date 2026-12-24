@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/import-footballoddsapi.yml'
+      - 'ingestion/import_footballoddsapi.py'
   workflow_dispatch:
   schedule:
     - cron: "*/15 * * * *"

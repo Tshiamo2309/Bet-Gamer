@@ -62,6 +62,28 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(result["feature_policy"], "completed_matches_before_fixture_calendar_date_only")
         self.assertEqual(result["status"], "candidate_model_output_not_a_betting_recommendation")
 
+
+    def test_verified_source_team_aliases_match_historical_team_form(self):
+        history = pd.DataFrame([
+            {
+                "country": "France", "competition": "Ligue 1", "season": "2025-26",
+                "match_date": "2025-08-10", "home_team": "PSG",
+                "away_team": "Marseille", "home_goals": 2, "away_goals": 0,
+            }
+        ])
+        row = build_fixture_feature_row(
+            history,
+            country="France",
+            competition="Ligue 1",
+            home_team="Paris Saint-Germain FC",
+            away_team="Olympique de Marseille",
+            kickoff_date="2025-08-17",
+        )
+        self.assertEqual(row.iloc[0]["home_prior_matches"], 1)
+        self.assertEqual(row.iloc[0]["away_prior_matches"], 1)
+        self.assertAlmostEqual(row.iloc[0]["home_scored_5"], 2.0)
+        self.assertAlmostEqual(row.iloc[0]["away_scored_5"], 0.0)
+
     def test_missing_history_columns_are_rejected(self):
         with self.assertRaises(ValueError):
             build_fixture_feature_row(

@@ -25,11 +25,11 @@ COMPETITIONS = {
     "en.1": {"name": "Premier League", "country": "England", "timezone": "Europe/London"},
     "en.2": {"name": "Championship", "country": "England", "timezone": "Europe/London"},
     "de.1": {"name": "Bundesliga", "country": "Germany", "timezone": "Europe/Berlin"},
-    "es.1": {"name": "LaLiga", "country": "Spain", "timezone": "Europe/Madrid"},
+    "es.1": {"name": "LaLiga", "title_contains": "Primera División", "country": "Spain", "timezone": "Europe/Madrid"},
     "fr.1": {"name": "Ligue 1", "country": "France", "timezone": "Europe/Paris"},
     "it.1": {"name": "Serie A", "country": "Italy", "timezone": "Europe/Rome"},
     "nl.1": {"name": "Eredivisie", "country": "Netherlands", "timezone": "Europe/Amsterdam"},
-    "pt.1": {"name": "Liga Portugal", "country": "Portugal", "timezone": "Europe/Lisbon"},
+    "pt.1": {"name": "Liga Portugal", "title_contains": "Primeira Liga", "country": "Portugal", "timezone": "Europe/Lisbon"},
 }
 
 def fetch_json(code: str) -> dict:
@@ -68,8 +68,8 @@ def main() -> int:
     for code, meta in COMPETITIONS.items():
         try:
             payload = fetch_json(code)
-            expected = f"{meta['name']}"
-            if meta["name"] not in payload.get("name", ""):
+            expected = meta.get("title_contains", meta["name"])
+            if expected not in payload.get("name", ""):
                 raise ValueError(f"Unexpected competition title: {payload.get('name')!r}")
             counts = {"source_matches": len(payload["matches"]), "future_candidates": 0,
                       "missing_time": 0, "invalid": 0, "not_future": 0}

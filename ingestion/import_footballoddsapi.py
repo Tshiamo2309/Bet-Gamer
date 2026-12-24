@@ -63,6 +63,7 @@ def main() -> None:
     payload = fetch_odds()
     source_fixtures = payload["fixtures"]
     now = datetime.now(timezone.utc)
+    fetched_at = now
 
     with psycopg2.connect(db_url, connect_timeout=20, sslmode="require") as conn:
         with conn.cursor() as cur:
@@ -132,8 +133,7 @@ def main() -> None:
                         lines = totals.get("lines") or []
                         overs = totals.get("over") or []
                         unders = totals.get("under") or []
-                        updated_ms = feed_odds.get("updated") or payload["ts"]
-                        captured_at = datetime.fromtimestamp(float(updated_ms) / 1000, timezone.utc)
+                        captured_at = fetched_at
                         for index, raw_line in enumerate(lines):
                             try:
                                 line = round(float(raw_line), 2)

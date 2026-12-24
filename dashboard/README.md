@@ -28,3 +28,6 @@ Open `index.html` from a static web server. Supabase Auth redirect URLs must inc
 ## Important
 
 The model is a baseline candidate, not a proven betting system. Historical holdout metrics are descriptive and do not guarantee future performance.
+
+
+Dashboard source validation is run by the GitHub Actions workflow in `.github/workflows/validate-dashboard.yml`.

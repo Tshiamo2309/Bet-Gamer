@@ -84,16 +84,21 @@ def main() -> None:
 
     with psycopg.connect(DB_URL, connect_timeout=20) as conn:
         with conn.cursor() as cur:
+            # The dedicated login has no inherited write privileges. Assume the
+            # narrowly scoped NOLOGIN role explicitly for this import transaction.
+            cur.execute("SET ROLE bet_gamer_staging_writer")
             cur.execute("""
-                select current_user,
+                select session_user,
+                       current_user,
                        has_table_privilege(current_user, 'public.data_import_batches', 'INSERT'),
                        has_table_privilege(current_user, 'public.data_import_batches', 'SELECT'),
                        has_table_privilege(current_user, 'public.csv_import_staging', 'INSERT'),
                        has_table_privilege(current_user, 'public.csv_import_staging', 'SELECT')
             """)
-            db_role, batch_insert, batch_select, staging_insert, staging_select = cur.fetchone()
+            login_role, db_role, batch_insert, batch_select, staging_insert, staging_select = cur.fetchone()
             print(json.dumps({
-                "database_role": db_role,
+                "login_role": login_role,
+                "active_role": db_role,
                 "permissions": {
                     "data_import_batches_insert": batch_insert,
                     "data_import_batches_select": batch_select,
@@ -102,9 +107,14 @@ def main() -> None:
                 },
                 "preflight": "diagnostic_only"
             }), flush=True)
+            if login_role != "bet_gamer_staging_ingest" or db_role != "bet_gamer_staging_writer":
+                raise PermissionError(
+                    f"Unexpected database roles: login={login_role!r}, active={db_role!r}; "
+                    "expected bet_gamer_staging_ingest -> bet_gamer_staging_writer."
+                )
             if not all((batch_insert, batch_select, staging_insert, staging_select)):
                 raise PermissionError(
-                    f"Database role {db_role!r} lacks required staging-table privileges; "
+                    f"Database role {db_role!r} lacks required staging-table privileges; 
                     "no staging writes attempted."
                 )
 

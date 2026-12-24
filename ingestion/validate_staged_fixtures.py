@@ -52,6 +52,12 @@ def parse_kickoff(raw: dict):
     except (TypeError, ValueError):
         return None
 
+COUNTRY_BY_COMPETITION = {
+    "Premier League": "England", "Championship": "England",
+    "Bundesliga": "Germany", "2 Bundesliga": "Germany",
+    "Ligue 1": "France", "Eredivisie": "Netherlands",
+}
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with psycopg.connect(DB_URL, connect_timeout=20, row_factory=dict_row) as conn:
@@ -190,7 +196,7 @@ def main():
         prepared.append({
             "staging_id": r["staging_id"], "batch_id": r["batch_id"],
             "row_number": r["row_number"], "source": source, "competition_code": code,
-            "competition": r["competition_name"], "season": r["season_name"],
+            "competition": r["competition_name"], "country": raw.get("country") or COUNTRY_BY_COMPETITION.get(r["competition_name"]), "season": r["season_name"],
             "source_match_key": key, "home_team": raw.get("home_team"),
             "away_team": raw.get("away_team"),
             "kickoff_utc": kickoff.isoformat() if kickoff else None,

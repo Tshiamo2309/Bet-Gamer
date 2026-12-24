@@ -76,7 +76,13 @@ def build_fixture_feature_row(
     if missing:
         raise ValueError(f"Historical data is missing columns: {', '.join(missing)}")
 
-    target_date = pd.Timestamp(kickoff_date).normalize()
+    target_date = pd.Timestamp(kickoff_date)
+    # Historical canonical dates are UTC calendar dates stored timezone-naive.
+    # Normalize incoming source timestamps to UTC, then remove tz metadata so
+    # comparisons use the same representation without shifting the calendar day.
+    if target_date.tzinfo is not None:
+        target_date = target_date.tz_convert("UTC").tz_localize(None)
+    target_date = target_date.normalize()
     prior = history.copy()
     prior["match_date"] = pd.to_datetime(prior["match_date"], errors="raise").dt.normalize()
     prior = prior.loc[

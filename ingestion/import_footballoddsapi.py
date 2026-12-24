@@ -37,9 +37,9 @@ def team_key(value: object) -> str:
     """Normalize common provider abbreviations without guessing club identity."""
     text = unicodedata.normalize("NFKD", str(value or "")).lower()
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = re.sub(r"\b(man utd)\b", "manchester united", text)
     text = re.sub(r"\b(sheff)\b", "sheffield", text)
     text = re.sub(r"\b(utd)\b", "united", text)
-    text = re.sub(r"\b(man utd)\b", "manchester united", text)
     text = re.sub(r"\b(fc|afc|sc|scc|kv|cf)\b", " ", text)
     return re.sub(r"[^a-z0-9]", "", text)
 

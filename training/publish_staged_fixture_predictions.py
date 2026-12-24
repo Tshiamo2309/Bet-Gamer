@@ -74,7 +74,8 @@ def main() -> None:
                        has_table_privilege(current_user, 'public.fixtures', 'SELECT'),
                        has_table_privilege(current_user, 'public.fixtures', 'INSERT'),
                        has_table_privilege(current_user, 'public.predictions', 'INSERT'),
-                       has_table_privilege(current_user, 'public.predictions', 'SELECT')
+                       has_table_privilege(current_user, 'public.predictions', 'SELECT'),
+                       has_table_privilege(current_user, 'public.predictions', 'UPDATE')
             """)
             p = cur.fetchone()
             if not all(p[2:]):

@@ -15,6 +15,25 @@ import pandas as pd
 from training.prediction_engine import MODEL_VERSION, predict_from_models
 from training.train_goals_model import FEATURES, build_pre_match_features
 
+# Source fixture names are mapped to the labels used by the approved historical
+# training dataset. Only verified aliases are listed; unknown teams retain the
+# model's competition-average cold-start behaviour.
+HISTORICAL_TEAM_NAME_ALIASES = {
+    ("France", "Ligue 1", "Olympique de Marseille"): "Marseille",
+    ("France", "Ligue 1", "Olympique Lyonnais"): "Lyon",
+    ("France", "Ligue 1", "Paris Saint-Germain FC"): "PSG",
+    ("France", "Ligue 1", "Racing Club de Lens"): "Lens",
+    ("Germany", "Bundesliga", "TSG Hoffenheim"): "TSG 1899 Hoffenheim",
+    ("Germany", "2 Bundesliga", "DSC Arminia Bielefeld"): "Arminia Bielefeld",
+    ("Netherlands", "Eredivisie", "SC Cambuur-Leeuwarden"): "SC Cambuur",
+}
+
+
+def historical_team_name(country: str, competition: str, team: str) -> str:
+    """Resolve a verified source label to its historical training-data label."""
+    return HISTORICAL_TEAM_NAME_ALIASES.get((country, competition, team), team)
+
+
 REQUIRED_HISTORY_COLUMNS = [
     "country", "competition", "season", "match_date",
     "home_team", "away_team", "home_goals", "away_goals",
@@ -108,8 +127,8 @@ def predict_fixture(
         history,
         country=country,
         competition=competition,
-        home_team=home_team,
-        away_team=away_team,
+        home_team=historical_team_name(country, competition, home_team),
+        away_team=historical_team_name(country, competition, away_team),
         kickoff_date=kickoff_date,
     )
     result = predict_from_models(home_model, away_model, feature_row)

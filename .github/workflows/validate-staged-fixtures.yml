@@ -1,0 +1,32 @@
+name: Validate Staged Fixture Candidates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned database driver
+        run: python -m pip install "psycopg[binary]==3.2.9"
+      - name: Validate staged candidates (read-only)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+        run: python ingestion/validate_staged_fixtures.py
+      - name: Upload validation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: bet-gamer-fixture-validation-report
+          path: fixture_validation_artifacts/
+          if-no-files-found: error
+          retention-days: 30

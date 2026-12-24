@@ -49,6 +49,11 @@ def team_key(value: object) -> str:
         "bolton": "boltonwanderers",
         "sheffwed": "sheffieldwednesday",
         "sheffieldwed": "sheffieldwednesday",
+        "manunited": "manchesterunited",
+        "hull": "hullcity",
+        "coventry": "coventrycity",
+        "leicester": "leicestercity",
+        "wolves": "wolverhamptonwanderers",
     }
     return aliases.get(key, key)
 

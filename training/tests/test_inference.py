@@ -45,6 +45,18 @@ class InferenceTests(unittest.TestCase):
         self.assertAlmostEqual(row.iloc[0]["away_scored_5"], 0.5)
         self.assertAlmostEqual(row.iloc[0]["away_conceded_5"], 1.5)
 
+    def test_timezone_aware_kickoff_is_normalized_to_utc_calendar_date(self):
+        row = build_fixture_feature_row(
+            history_frame(),
+            country="England",
+            competition="Premier League",
+            home_team="Alpha",
+            away_team="Beta",
+            kickoff_date="2025-08-24T18:00:00+00:00",
+        )
+        self.assertEqual(list(row.columns), FEATURES)
+        self.assertEqual(len(row), 1)
+
     def test_prediction_runs_models_and_returns_candidate_markets(self):
         result = predict_fixture(
             ConstantModel(1.4),

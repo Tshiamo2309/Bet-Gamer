@@ -31,6 +31,15 @@ EXPECTED_COMPETITIONS = {
     ("OpenLigaDB", "bl2"): "80031d86-afe1-42d8-9ca2-5752e07d4676",
 }
 
+def normalize_license(value):
+    text = str(value or "").strip().lower().replace("_", "-")
+    compact = " ".join(text.replace("-", " ").split())
+    if compact in {"cc0 1.0", "cc0 1.0 universal", "creative commons zero 1.0 universal"}:
+        return "cc0-1.0"
+    if "open database license" in compact or compact in {"odbl 1.0", "odbl"}:
+        return "odbl-1.0"
+    return text
+
 def parse_kickoff(raw: dict):
     value = raw.get("kickoff_at_utc") or raw.get("kickoff_utc")
     if not value:
@@ -85,6 +94,7 @@ def main():
                 join public.competitions c on c.id=b.competition_id
                 join public.competition_seasons cs
                   on cs.id=b.competition_season_id and cs.competition_id=b.competition_id
+                where ds.source_name in ('OpenFootball', 'OpenLigaDB')
                 order by ds.source_name, b.competition_id, s.row_number
             """)
             rows = cur.fetchall()
@@ -167,8 +177,9 @@ def main():
             reviews.append("Competition season link is missing")
         if not str(raw.get("source_url") or "").strip():
             reviews.append("Source URL is missing")
-        source_license = str(meta.get("source_license") or "").strip()
-        if not source_license or (r["registered_license"] and source_license.lower() != r["registered_license"].lower()):
+        source_license = normalize_license(meta.get("source_license"))
+        registered_license = normalize_license(r["registered_license"])
+        if not source_license or (registered_license and source_license != registered_license):
             reviews.append("Source licence metadata is missing or differs from registry")
         if kickoff and kickoff <= datetime.now(timezone.utc):
             reviews.append("Kickoff is not in the future; confirm fixture status")
@@ -225,13 +236,26 @@ def main():
     for item in prepared:
         public_rows.append({k: v for k, v in item.items() if not k.startswith("_")})
 
+    with psycopg.connect(DB_URL, connect_timeout=20, row_factory=dict_row) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SET ROLE bet_gamer_staging_writer")
+            cur.execute("""
+                select count(*) as excluded_non_candidate_rows
+                from public.csv_import_staging s
+                join public.data_import_batches b on b.id=s.import_batch_id
+                join public.data_sources ds on ds.id=b.data_source_id
+                where ds.source_name not in ('OpenFootball', 'OpenLigaDB')
+            """)
+            excluded_non_candidate_rows = cur.fetchone()["excluded_non_candidate_rows"]
+
     report = {
         "report_type": "read_only_staging_fixture_validation",
+        "excluded_non_candidate_rows": excluded_non_candidate_rows,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "records_examined": len(public_rows),
         "status_counts": {k: counts.get(k, 0) for k in ["VALID", "DUPLICATE", "REVIEW", "REJECTED"]},
         "distinct_exact_fixture_groups": len(exact_groups),
-        "important_note": "VALID means structurally and referentially consistent candidate data; it does not certify that a future schedule is official or final.",
+        "important_note": "VALID means structurally and referentially consistent candidate data; it does not certify that a future schedule is official or final. Only OpenFootball and OpenLigaDB fixture candidate batches are in scope. Other sources and legacy test batches are counted as excluded, not rejected.",
         "writes_performed": {"staging_rows": 0, "live_fixtures": 0, "fixture_source_records": 0},
         "records": public_rows,
     }

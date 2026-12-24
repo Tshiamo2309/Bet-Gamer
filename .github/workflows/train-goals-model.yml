@@ -40,7 +40,7 @@ jobs:
       - name: Generate read-only staged fixture prediction preview
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: python training/generate_staged_fixture_preview.py
+        run: python -m training.generate_staged_fixture_preview
       - name: Upload model, evaluation and prediction preview
         uses: actions/upload-artifact@v4
         with:

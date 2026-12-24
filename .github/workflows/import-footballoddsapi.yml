@@ -1,6 +1,9 @@
 name: Import FootballOddsAPI Demo Odds
 
 on:
+  push:
+    paths:
+      - '.github/workflows/import-footballoddsapi.yml'
   workflow_dispatch:
   schedule:
     - cron: "*/15 * * * *"

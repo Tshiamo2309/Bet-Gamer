@@ -35,6 +35,25 @@ WHERE audit_run_id = %s
   AND included_in_training IS TRUE
   AND home_goals IS NOT NULL AND away_goals IS NOT NULL
   AND NOT ('football_data_co_uk' = ANY(sources))
+  AND (country, competition) IN (
+      ('England', 'Premier League'),
+      ('England', 'Championship'),
+      ('England', 'League One'),
+      ('England', 'League Two'),
+      ('England', 'National League'),
+      ('France', 'Ligue 1'),
+      ('France', 'Ligue 2'),
+      ('Germany', 'Bundesliga'),
+      ('Germany', '2 Bundesliga'),
+      ('Italy', 'Serie A'),
+      ('Italy', 'Serie B'),
+      ('Netherlands', 'Eredivisie'),
+      ('Portugal', 'Liga Portugal'),
+      ('Scotland', 'Premiership'),
+      ('Scotland', 'Championship'),
+      ('Spain', 'LaLiga'),
+      ('Spain', 'LaLiga 2')
+  )
   AND season IN ('2021-22','2022-23','2023-24','2024-25','2025-26')
 ORDER BY canonical_date, country, competition, home_team, away_team
 """

@@ -111,7 +111,24 @@ def main() -> None:
             })
 
     if not predictions:
-        raise SystemExit("No fixtures could be scored; inspect the skipped-fixture report.")
+        diagnostic = {
+            "report_type": "read_only_fixture_preview_diagnostics",
+            "valid_fixture_candidates": len(fixtures),
+            "predictions_generated": 0,
+            "fixtures_skipped": len(skipped),
+            "skip_reasons": {},
+            "skipped": skipped,
+            "database_writes": 0,
+            "published": False,
+        }
+        for item in skipped:
+            reason = item.get("reason", "unknown error")
+            diagnostic["skip_reasons"][reason] = diagnostic["skip_reasons"].get(reason, 0) + 1
+        (OUTPUT_DIR / "skipped-fixtures.json").write_text(
+            json.dumps(diagnostic, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        print(json.dumps(diagnostic, indent=2))
+        raise SystemExit("No fixtures could be scored; diagnostic report saved.")
 
     payload = {
         "report_type": "read_only_candidate_prediction_preview",

@@ -50,22 +50,24 @@ def main():
             cur.execute("SET ROLE bet_gamer_staging_writer")
             cur.execute("""
                 select session_user, current_user,
-                       has_table_privilege(current_user, 'public.csv_import_staging', 'SELECT'),
-                       has_table_privilege(current_user, 'public.data_import_batches', 'SELECT'),
-                       has_table_privilege(current_user, 'public.team_aliases', 'SELECT'),
-                       has_table_privilege(current_user, 'public.teams', 'SELECT'),
-                       has_table_privilege(current_user, 'public.competitions', 'SELECT'),
-                       has_table_privilege(current_user, 'public.competition_seasons', 'SELECT'),
-                       has_table_privilege(current_user, 'public.data_sources', 'SELECT'),
-                       has_table_privilege(current_user, 'public.csv_import_staging', 'UPDATE'),
-                       has_table_privilege(current_user, 'public.fixtures', 'INSERT')
+                       has_table_privilege(current_user, 'public.csv_import_staging', 'SELECT') as staging_select,
+                       has_table_privilege(current_user, 'public.data_import_batches', 'SELECT') as batch_select,
+                       has_table_privilege(current_user, 'public.team_aliases', 'SELECT') as aliases_select,
+                       has_table_privilege(current_user, 'public.teams', 'SELECT') as teams_select,
+                       has_table_privilege(current_user, 'public.competitions', 'SELECT') as competitions_select,
+                       has_table_privilege(current_user, 'public.competition_seasons', 'SELECT') as seasons_select,
+                       has_table_privilege(current_user, 'public.data_sources', 'SELECT') as sources_select,
+                       has_table_privilege(current_user, 'public.csv_import_staging', 'UPDATE') as staging_update,
+                       has_table_privilege(current_user, 'public.fixtures', 'INSERT') as fixtures_insert
             """)
             preflight = cur.fetchone()
             if preflight["session_user"] != "bet_gamer_staging_ingest" or preflight["current_user"] != "bet_gamer_staging_writer":
                 raise PermissionError("Unexpected database role; validation stopped.")
-            required = ["has_table_privilege",]
-            checks = [preflight[k] for k in list(preflight) if k.startswith("has_table_privilege")]
-            if not all(checks[:9]) or checks[9] or checks[10]:
+            read_checks = [preflight[k] for k in (
+                "staging_select", "batch_select", "aliases_select", "teams_select",
+                "competitions_select", "seasons_select", "sources_select"
+            )]
+            if not all(read_checks) or preflight["staging_update"] or preflight["fixtures_insert"]:
                 raise PermissionError("Read-only validation permissions check failed.")
 
             cur.execute("""

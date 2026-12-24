@@ -22,3 +22,13 @@ This first training pipeline fits two Poisson regression models: expected home g
 3. Download the `bet-gamer-goals-model` artifact and inspect `metrics.json` before considering any deployment.
 
 Do not use a service-role key or a connection string with write privileges. Model artifacts are candidates only; this workflow does not deploy them to the live prediction engine.
+
+
+## Historical team statistics
+
+The database exposes two read-only, security-invoker views built from the approved canonical audit run:
+
+- `public.team_competition_statistics`: one row per team and competition across the available historical seasons, including overall/home/away W-D-L, goals for/against, goal difference, points, clean sheets, failed-to-score count, and last-five form.
+- `public.team_season_statistics`: the same core statistics split by season.
+
+Both views use only rows marked `included_in_training = true`, require complete scores, and explicitly exclude any record whose source list contains `football_data_co_uk`. They are derived views; they do not alter the canonical audit records, production fixtures, or prediction tables. Access is restricted to the read-only `bet_gamer_training_reader` database role. The views are intended as historical descriptive features and must not be used to leak holdout-season outcomes into chronological model evaluation.

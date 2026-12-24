@@ -45,3 +45,10 @@ Both views use only rows marked `included_in_training = true`, require complete 
 The engine is pure calculation code and does not write to the database, publish dashboard predictions, or place bets. The 1X2, totals, and BTTS probabilities are calculated from independent Poisson goal counts. Correct-score rankings use a 0–12 goal grid and normalise the tiny probability tail outside that grid.
 
 The GitHub Actions training workflow runs unit tests for probability consistency before fitting the model. These calculations are candidate outputs, not proof of profitable betting performance.
+
+
+## Offline fixture inference
+
+`training/inference.py` loads the paired model artifacts and applies the same feature builder used during training to one upcoming fixture. It accepts approved completed historical match rows as input, excludes all rows on or after the fixture's calendar date, and returns the candidate market probabilities in memory. It performs no database writes and does not publish predictions.
+
+The artifact files must be downloaded from the successful GitHub Actions run before calling `load_model_artifacts()`. The historical input must use the same approved source filter as training and include the columns documented in `REQUIRED_HISTORY_COLUMNS`. This inference module is not yet connected to the production fixture or prediction tables.

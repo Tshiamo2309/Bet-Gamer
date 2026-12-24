@@ -41,7 +41,16 @@ def team_key(value: object) -> str:
     text = re.sub(r"\b(sheff)\b", "sheffield", text)
     text = re.sub(r"\b(utd)\b", "united", text)
     text = re.sub(r"\b(fc|afc|sc|scc|kv|cf)\b", " ", text)
-    return re.sub(r"[^a-z0-9]", "", text)
+    key = re.sub(r"[^a-z0-9]", "", text)
+    # Common official-name versus broadcast/provider short-name equivalents.
+    aliases = {
+        "leeds": "leedsunited",
+        "brighton": "brightonhovealbion",
+        "bolton": "boltonwanderers",
+        "sheffwed": "sheffieldwednesday",
+        "sheffieldwed": "sheffieldwednesday",
+    }
+    return aliases.get(key, key)
 
 
 def fetch_odds() -> dict:

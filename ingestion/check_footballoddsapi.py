@@ -6,6 +6,7 @@ prices are never written to disk, logs, GitHub artifacts or Supabase.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import sys
@@ -25,6 +26,8 @@ def main() -> int:
             payload = response.read()
             if response.status != 200:
                 raise RuntimeError(f"Unexpected HTTP status: {response.status}")
+            if response.headers.get("Content-Encoding", "").lower() == "gzip":
+                payload = gzip.decompress(payload)
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"Provider returned HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:

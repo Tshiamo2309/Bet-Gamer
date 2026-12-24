@@ -31,7 +31,7 @@
 </section>
 <section id="page-rankings" class="page hidden">
  <div class="heading"><div><h2>Probability rankings</h2><p>Each market is ranked separately, highest predicted probability first.</p></div></div>
- <section class="panel"><div class="panelhead"><div><h3>Upcoming fixture rankings</h3><p>All Over and Under goal lines are available.</p></div><div class="filterrow"><label for="marketFilter">Market</label><select id="marketFilter" class="field">
+ <section class="panel"><div class="panelhead"><div><h3>Upcoming fixture rankings</h3><p>All Over and Under goal lines are available.</p></div><div class="filterrow"><label for="dateFilter">Fixture date</label><select id="dateFilter" class="field"><option value="">Loading dates…</option></select><label for="marketFilter">Market</label><select id="marketFilter" class="field">
  <option value="over_0_5">Over 0.5</option><option value="under_0_5">Under 0.5</option>
  <option value="over_1_5">Over 1.5</option><option value="under_1_5">Under 1.5</option>
  <option value="over_2_5" selected>Over 2.5</option><option value="under_2_5">Under 2.5</option>
@@ -57,7 +57,7 @@ document.querySelectorAll('[data-page]').forEach(x=>x.onclick=()=>page(x.dataset
 document.querySelectorAll('[data-goto]').forEach(x=>x.onclick=()=>page(x.dataset.goto));
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('loginMsg').textContent='Signing in…';const{error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('loginMsg').textContent=error?.message||''};
 $('reset').onclick=async()=>{const email=$('email').value.trim();if(!email){$('loginMsg').textContent='Enter your email first.';return}const{error}=await db.auth.resetPasswordForEmail(email);$('loginMsg').textContent=error?.message||'Password reset requested. Check your inbox.'};
-$('logout').onclick=()=>db.auth.signOut();$('refresh').onclick=loadData;$('marketFilter').onchange=renderRankings;
+$('logout').onclick=()=>db.auth.signOut();$('refresh').onclick=loadData;$('marketFilter').onchange=renderRankings;$('dateFilter').onchange=renderRankings;
 function show(){$('login').classList.toggle('hidden',!!user);$('app').classList.toggle('hidden',!user)}
 async function boot(){const{data:{session}}=await db.auth.getSession();user=session?.user||null;show();db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show();if(user)loadData()});if(user)loadData()}
 async function loadData(){
@@ -76,7 +76,10 @@ async function loadData(){
 function fixtureText(p){const f=p.fixture||{};return '<b>'+esc(f.home?.team_name||'Home')+' vs '+esc(f.away?.team_name||'Away')+'</b><div class="sub">'+esc(f.competition?.competition_name||'Competition')+' · '+new Date(f.kickoff_at).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'})+'</div>'}
 function tableHtml(rows){if(!rows.length)return '<div class="empty"><b>No upcoming predictions yet</b>Once the model has published upcoming fixtures, their probability rankings will appear here.</div>';return '<div class="tablewrap"><table><thead><tr><th>Rank</th><th>Fixture</th><th>Market</th><th>Probability</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td class="rank">#'+(i+1)+'</td><td>'+fixtureText(p)+'</td><td><span class="market">'+marketLabel(p.market)+'</span></td><td class="prob">'+(Number(p.predicted_probability)*100).toFixed(1)+'%</td></tr>').join('')+'</tbody></table></div>'}
 function renderTop(){const m='over_2_5';const rows=preds.filter(p=>p.market===m).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability)).slice(0,10);$('homeMarketLabel').textContent='Top '+marketLabel(m)+' probabilities';$('topTable').innerHTML=tableHtml(rows)}
-function renderRankings(){const m=$('marketFilter').value;const rows=preds.filter(p=>p.market===m).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability));$('rankTable').innerHTML=tableHtml(rows);$('rankCount').textContent=rows.length?rows.length+' upcoming fixtures ranked for '+marketLabel(m)+'.':''}
+function dateKey(value){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));const get=t=>parts.find(p=>p.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
+function dateLabel(key){return new Date(key+'T12:00:00+02:00').toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg',weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+function syncDateOptions(){const select=$('dateFilter');const previous=select.value;const dates=[...new Set(preds.filter(p=>p.fixture?.kickoff_at).map(p=>dateKey(p.fixture.kickoff_at)))].sort();select.innerHTML=dates.map(d=>'<option value="'+d+'">'+esc(dateLabel(d))+'</option>').join('');if(!dates.length){select.innerHTML='<option value="">No fixture dates available</option>';return}select.value=dates.includes(previous)?previous:dates[0]}
+function renderRankings(){syncDateOptions();const m=$('marketFilter').value;const selectedDate=$('dateFilter').value;const rows=preds.filter(p=>p.market===m&&p.fixture?.kickoff_at&&dateKey(p.fixture.kickoff_at)===selectedDate).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability));$('rankTable').innerHTML=tableHtml(rows);$('rankCount').textContent=rows.length?rows.length+' fixtures on '+dateLabel(selectedDate)+' ranked by '+marketLabel(m)+' probability.':''}
 boot();
 </script>
 </body>

@@ -95,8 +95,8 @@ def build_fixture_feature_row(
         "competition": competition,
         "season": "upcoming",
         "match_date": target_date,
-        "home_team": home_team,
-        "away_team": away_team,
+        "home_team": historical_team_name(country, competition, home_team),
+        "away_team": historical_team_name(country, competition, away_team),
         "home_goals": 0,
         "away_goals": 0,
     }], index=[target_index])
@@ -127,8 +127,8 @@ def predict_fixture(
         history,
         country=country,
         competition=competition,
-        home_team=historical_team_name(country, competition, home_team),
-        away_team=historical_team_name(country, competition, away_team),
+        home_team=home_team,
+        away_team=away_team,
         kickoff_date=kickoff_date,
     )
     result = predict_from_models(home_model, away_model, feature_row)

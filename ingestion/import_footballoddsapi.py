@@ -146,6 +146,7 @@ def main() -> None:
                         if candidates or source_fixture.get("odds"):
                             unmatched.append({
                                 "fixture": f'{source_fixture.get("home")} vs {source_fixture.get("away")}',
+                                "source_kickoff_utc": source_kickoff.isoformat(),
                                 "candidate_count": len(candidates),
                                 "team_name_matches_before_kickoff_check": name_match_count,
                             })
@@ -208,6 +209,12 @@ def main() -> None:
                 """, [row[:7] + ("unknown", row[7]) for row in rows], page_size=500)
         conn.commit()
 
+    unmatched.sort(
+        key=lambda item: (
+            item.get("team_name_matches_before_kickoff_check", 0) == 0,
+            -item.get("team_name_matches_before_kickoff_check", 0),
+        )
+    )
     report = {
         "status": "completed",
         "source": SOURCE_NAME,

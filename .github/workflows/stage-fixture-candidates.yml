@@ -1,0 +1,42 @@
+name: Stage Verified Fixture Candidates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned database driver
+        run: python -m pip install "psycopg[binary]==3.2.9"
+      - name: Collect OpenFootball candidates
+        env:
+          SEASON: "2026-27"
+        run: python ingestion/collect_openfootball_fixtures.py
+      - name: Collect OpenLigaDB candidates
+        env:
+          SEASON: "2026"
+        run: python ingestion/collect_openligadb_fixtures.py
+      - name: Load candidates into staging only
+        env:
+          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+        run: python ingestion/stage_fixture_candidates.py
+      - name: Upload staging import report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bet-gamer-staging-import-report
+          path: |
+            fixture_collection_artifacts/source_report.json
+            openligadb_artifacts/source_report.json
+          if-no-files-found: error
+          retention-days: 30

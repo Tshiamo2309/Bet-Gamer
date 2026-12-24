@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Import delayed public FootballOddsAPI demo totals into Bet Gamer.
 
-The demo feed is 15 minutes delayed. This importer stores only current prices
-for supported .5 goal lines. It matches normalized home/away team pairs and
-uses an exact normalized venue match only to resolve duplicate team pairings.
-Kickoff times are deliberately not used for matching.
+The demo feed is 15 minutes delayed. This importer stores current prices for
+supported .5 goal lines and copies a source stadium into an empty matched
+fixture venue. It matches normalized home/away team pairs and uses an exact
+normalized venue match only to resolve duplicate team pairings. Kickoff times
+are deliberately not used for matching.
 """
 from __future__ import annotations
 

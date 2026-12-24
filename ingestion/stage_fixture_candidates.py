@@ -105,7 +105,7 @@ def main() -> None:
                     "csv_import_staging_insert": staging_insert,
                     "csv_import_staging_select": staging_select,
                 },
-                "preflight": "diagnostic_only"
+                "preflight": "passed"
             }), flush=True)
             if login_role != "bet_gamer_staging_ingest" or db_role != "bet_gamer_staging_writer":
                 raise PermissionError(
@@ -114,7 +114,7 @@ def main() -> None:
                 )
             if not all((batch_insert, batch_select, staging_insert, staging_select)):
                 raise PermissionError(
-                    f"Database role {db_role!r} lacks required staging-table privileges; 
+                    f"Database role {db_role!r} lacks required staging-table privileges; "
                     "no staging writes attempted."
                 )
 

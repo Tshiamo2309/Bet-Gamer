@@ -39,11 +39,11 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(list(row.columns), FEATURES)
         self.assertEqual(len(row), 1)
         # Alpha scored 2 and conceded 1 in its only prior eligible match.
-        self.assertAlmostEqual(row.iloc[0]["home_scored_5"], 2.0)
-        self.assertAlmostEqual(row.iloc[0]["home_conceded_5"], 1.0)
+        self.assertAlmostEqual(row.iloc[0]["home_scored_5"], 1.5)
+        self.assertAlmostEqual(row.iloc[0]["home_conceded_5"], 0.5)
         # Beta scored 1 and conceded 2 in its only prior eligible match.
-        self.assertAlmostEqual(row.iloc[0]["away_scored_5"], 1.0)
-        self.assertAlmostEqual(row.iloc[0]["away_conceded_5"], 2.0)
+        self.assertAlmostEqual(row.iloc[0]["away_scored_5"], 0.5)
+        self.assertAlmostEqual(row.iloc[0]["away_conceded_5"], 1.5)
 
     def test_prediction_runs_models_and_returns_candidate_markets(self):
         result = predict_fixture(

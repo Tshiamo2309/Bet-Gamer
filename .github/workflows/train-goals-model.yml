@@ -2,6 +2,10 @@ name: Train Bet Gamer Goals Model
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'training/**'
+      - '.github/workflows/train-goals-model.yml'
 
 permissions:
   contents: read

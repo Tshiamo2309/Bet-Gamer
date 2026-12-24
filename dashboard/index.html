@@ -31,7 +31,7 @@
 </section>
 <section id="page-rankings" class="page hidden">
  <div class="heading"><div><h2>Probability rankings</h2><p>Each market is ranked separately, highest predicted probability first.</p></div></div>
- <section class="panel"><div class="panelhead"><div><h3>Upcoming fixture rankings</h3><p>All Over and Under goal lines are available.</p></div><div class="filterrow"><label for="dateFilter">Fixture date</label><select id="dateFilter" class="field"><option value="">Loading dates…</option></select><label for="marketFilter">Market</label><select id="marketFilter" class="field">
+ <section class="panel"><div class="panelhead"><div><h3>Upcoming fixture rankings</h3><p>Model probabilities plus the best available international feed price. Odds are delayed by 15 minutes.</p></div><div class="filterrow"><label for="dateFilter">Fixture date</label><select id="dateFilter" class="field"><option value="">Loading dates…</option></select><label for="marketFilter">Market</label><select id="marketFilter" class="field">
  <option value="over_0_5">Over 0.5</option><option value="under_0_5">Under 0.5</option>
  <option value="over_1_5">Over 1.5</option><option value="under_1_5">Under 1.5</option>
  <option value="over_2_5" selected>Over 2.5</option><option value="under_2_5">Under 2.5</option>
@@ -51,13 +51,13 @@ const db=createClient('https://dqoiuavegwcgyhxakrhu.supabase.co','sb_publishable
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const markets=['over_0_5','under_0_5','over_1_5','under_1_5','over_2_5','under_2_5','over_3_5','under_3_5','over_4_5','under_4_5'];
 const marketLabel=m=>m.replace('_',' ').replace('_','.');
-let user=null,preds=[];
+let user=null,preds=[],oddsByFixtureMarket=new Map(),loadedOddsMarkets=new Set();
 function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+p).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));}
 document.querySelectorAll('[data-page]').forEach(x=>x.onclick=()=>page(x.dataset.page));
 document.querySelectorAll('[data-goto]').forEach(x=>x.onclick=()=>page(x.dataset.goto));
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('loginMsg').textContent='Signing in…';const{error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('loginMsg').textContent=error?.message||''};
 $('reset').onclick=async()=>{const email=$('email').value.trim();if(!email){$('loginMsg').textContent='Enter your email first.';return}const{error}=await db.auth.resetPasswordForEmail(email);$('loginMsg').textContent=error?.message||'Password reset requested. Check your inbox.'};
-$('logout').onclick=()=>db.auth.signOut();$('refresh').onclick=loadData;$('marketFilter').onchange=renderRankings;$('dateFilter').onchange=renderRankings;
+$('logout').onclick=()=>db.auth.signOut();$('refresh').onclick=loadData;$('marketFilter').onchange=async()=>{await loadOddsForMarket($('marketFilter').value);renderRankings()};$('dateFilter').onchange=renderRankings;
 function show(){$('login').classList.toggle('hidden',!!user);$('app').classList.toggle('hidden',!user)}
 async function boot(){const{data:{session}}=await db.auth.getSession();user=session?.user||null;show();db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show();if(user)loadData()});if(user)loadData()}
 async function loadData(){
@@ -67,6 +67,9 @@ async function loadData(){
   const results=await Promise.all(markets.map(m=>db.from('predictions').select('id,fixture_id,market,predicted_probability,model_version,calculated_at,fixture:fixtures!inner(id,kickoff_at,match_status,home:teams!fixtures_home_team_id_fkey(team_name),away:teams!fixtures_away_team_id_fkey(team_name),competition:competitions!fixtures_competition_id_fkey(competition_name))').eq('market',m).eq('fixture.match_status','scheduled').gt('fixture.kickoff_at',now).order('predicted_probability',{ascending:false}).limit(1000)));
   const failed=results.find(x=>x.error);if(failed)throw failed.error;
   preds=results.flatMap(x=>x.data||[]).filter(p=>p.fixture&&p.fixture.kickoff_at&&new Date(p.fixture.kickoff_at)>new Date());
+  oddsByFixtureMarket=new Map();loadedOddsMarkets=new Set();
+  await loadOddsForMarket('over_2_5');
+  await loadOddsForMarket($('marketFilter').value);
   $('upcoming').textContent=new Set(preds.map(p=>p.fixture_id)).size;
   $('predCount').textContent=preds.length.toLocaleString('en-ZA');
   $('updated').textContent='Updated '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
@@ -74,7 +77,8 @@ async function loadData(){
  }catch(err){$('updated').textContent='Could not load';$('topTable').innerHTML='<div class="empty"><b>Could not load rankings</b>'+esc(err.message||err)+'</div>';$('rankTable').innerHTML='<div class="empty">Please refresh and try again.</div>';}
 }
 function fixtureText(p){const f=p.fixture||{};return '<b>'+esc(f.home?.team_name||'Home')+' vs '+esc(f.away?.team_name||'Away')+'</b><div class="sub">'+esc(f.competition?.competition_name||'Competition')+' · '+new Date(f.kickoff_at).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'})+'</div>'}
-function tableHtml(rows){if(!rows.length)return '<div class="empty"><b>No upcoming predictions yet</b>Once the model has published upcoming fixtures, their probability rankings will appear here.</div>';return '<div class="tablewrap"><table><thead><tr><th>Rank</th><th>Fixture</th><th>Market</th><th>Probability</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td class="rank">#'+(i+1)+'</td><td>'+fixtureText(p)+'</td><td><span class="market">'+marketLabel(p.market)+'</span></td><td class="prob">'+(Number(p.predicted_probability)*100).toFixed(1)+'%</td></tr>').join('')+'</tbody></table></div>'}
+async function loadOddsForMarket(m){if(loadedOddsMarkets.has(m)||!preds.length)return;const ids=[...new Set(preds.map(p=>p.fixture_id))];if(!ids.length)return;const cutoff=new Date(Date.now()-45*60*1000).toISOString();for(let from=0;from<20000;from+=1000){const{data,error}=await db.from('bookmaker_odds').select('fixture_id,bookmaker,market,decimal_odds,captured_at').in('fixture_id',ids).eq('market',m).gte('captured_at',cutoff).order('decimal_odds',{ascending:false}).range(from,from+999);if(error){console.warn('Odds could not be loaded:',error.message);break}for(const q of data||[]){const key=q.fixture_id+':'+q.market;if(!oddsByFixtureMarket.has(key))oddsByFixtureMarket.set(key,q)}if(!data||data.length<1000)break}loadedOddsMarkets.add(m)}
+function tableHtml(rows){if(!rows.length)return '<div class="empty"><b>No upcoming predictions yet</b>Once the model has published upcoming fixtures, their probability rankings will appear here.</div>';return '<div class="tablewrap"><table><thead><tr><th>Rank</th><th>Fixture</th><th>Market</th><th>Model probability</th><th>Best odds</th><th>Feed · checked</th></tr></thead><tbody>'+rows.map((p,i)=>{const q=oddsByFixtureMarket.get(p.fixture_id+':'+p.market);return '<tr><td class="rank">#'+(i+1)+'</td><td>'+fixtureText(p)+'</td><td><span class="market">'+marketLabel(p.market)+'</span></td><td class="prob">'+(Number(p.predicted_probability)*100).toFixed(1)+'%</td><td class="prob">'+(q?Number(q.decimal_odds).toFixed(2):'—')+'</td><td><div class="sub">'+(q?esc(q.bookmaker)+' · '+new Date(q.captured_at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'}):'Not available')+'</div></td></tr>'}).join('')+'</tbody></table></div><p class="smallnote">Odds are separate from model probabilities, shown as decimal prices, and delayed by approximately 15 minutes. A dash means no matching price was available for that fixture and market.</p>'}
 function renderTop(){const m='over_2_5';const rows=preds.filter(p=>p.market===m).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability)).slice(0,10);$('homeMarketLabel').textContent='Top '+marketLabel(m)+' probabilities';$('topTable').innerHTML=tableHtml(rows)}
 function dateKey(value){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));const get=t=>parts.find(p=>p.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function dateLabel(key){return new Date(key+'T12:00:00+02:00').toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg',weekday:'long',day:'numeric',month:'long',year:'numeric'})}

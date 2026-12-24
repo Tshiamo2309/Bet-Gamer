@@ -29,7 +29,7 @@ jobs:
         run: python ingestion/collect_openligadb_fixtures.py
       - name: Load candidates into staging only
         env:
-          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python ingestion/stage_fixture_candidates.py
       - name: Upload staging import report
         uses: actions/upload-artifact@v4

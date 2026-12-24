@@ -33,6 +33,17 @@ def norm(value: object) -> str:
     return re.sub(r"[^a-z0-9]", "", value.lower())
 
 
+def team_key(value: object) -> str:
+    """Normalize common provider abbreviations without guessing club identity."""
+    text = unicodedata.normalize("NFKD", str(value or "")).lower()
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = re.sub(r"\b(sheff)\b", "sheffield", text)
+    text = re.sub(r"\b(utd)\b", "united", text)
+    text = re.sub(r"\b(man utd)\b", "manchester united", text)
+    text = re.sub(r"\b(fc|afc|sc|scc|kv|cf)\b", " ", text)
+    return re.sub(r"[^a-z0-9]", "", text)
+
+
 def fetch_odds() -> dict:
     query = urlencode({"market": "ou", "status": "prematch"})
     request = Request(
@@ -101,7 +112,7 @@ def main() -> None:
 
             by_teams: dict[tuple[str, str], list[tuple]] = {}
             for fixture in fixtures:
-                key = (norm(fixture[2]), norm(fixture[3]))
+                key = (team_key(fixture[2]), team_key(fixture[3]))
                 by_teams.setdefault(key, []).append(fixture)
 
             rows = []
@@ -110,8 +121,9 @@ def main() -> None:
             for source_fixture in source_fixtures:
                 try:
                     source_kickoff = datetime.fromtimestamp(float(source_fixture["kickoff"]) / 1000, timezone.utc)
-                    home_key, away_key = norm(source_fixture.get("home")), norm(source_fixture.get("away"))
+                    home_key, away_key = team_key(source_fixture.get("home")), team_key(source_fixture.get("away"))
                     candidates = by_teams.get((home_key, away_key), [])
+                    name_match_count = len(candidates)
                     candidates = [
                         row for row in candidates
                         if abs((row[1] - source_kickoff).total_seconds()) <= MATCH_TOLERANCE_SECONDS
@@ -121,6 +133,7 @@ def main() -> None:
                             unmatched.append({
                                 "fixture": f'{source_fixture.get("home")} vs {source_fixture.get("away")}',
                                 "candidate_count": len(candidates),
+                                "team_name_matches_before_kickoff_check": name_match_count,
                             })
                         continue
 

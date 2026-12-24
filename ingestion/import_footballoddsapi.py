@@ -2,9 +2,9 @@
 """Import delayed public FootballOddsAPI demo totals into Bet Gamer.
 
 The demo feed is 15 minutes delayed. This importer stores only current prices
-for supported .5 goal lines and links a source fixture by exact normalized
-home-versus-away team names when that pairing identifies one unique scheduled
-Bet Gamer fixture. Kickoff times are deliberately not used for matching.
+for supported .5 goal lines. It matches normalized home/away team pairs and
+uses an exact normalized venue match only to resolve duplicate team pairings.
+Kickoff times are deliberately not used for matching.
 """
 from __future__ import annotations
 
@@ -97,7 +97,8 @@ def main() -> None:
                        has_table_privilege(current_user, 'public.fixtures', 'SELECT'),
                        has_table_privilege(current_user, 'public.teams', 'SELECT'),
                        has_table_privilege(current_user, 'public.competitions', 'SELECT'),
-                       has_table_privilege(current_user, 'public.data_sources', 'SELECT')
+                       has_table_privilege(current_user, 'public.data_sources', 'SELECT'),
+                       has_column_privilege(current_user, 'public.fixtures', 'venue', 'UPDATE')
             """)
             role = cur.fetchone()
             if not all(role[2:]):
@@ -112,7 +113,7 @@ def main() -> None:
             source_id = source_row[0]
 
             cur.execute("""
-                SELECT f.id::text, f.kickoff_at, ht.team_name, at.team_name, c.competition_name
+                SELECT f.id::text, f.kickoff_at, ht.team_name, at.team_name, c.competition_name, f.venue
                 FROM public.fixtures f
                 JOIN public.teams ht ON ht.id=f.home_team_id
                 JOIN public.teams at ON at.id=f.away_team_id
@@ -130,22 +131,36 @@ def main() -> None:
             rows = []
             matched_fixtures = set()
             unmatched = []
+            venue_tiebreak_matches = 0
             for source_fixture in source_fixtures:
                 try:
                     home_key, away_key = team_key(source_fixture.get("home")), team_key(source_fixture.get("away"))
                     candidates = by_teams.get((home_key, away_key), [])
+                    source_venue = str(source_fixture.get("stadium") or source_fixture.get("venue") or "").strip()
+                    venue_match_used = False
+                    if len(candidates) > 1 and source_venue:
+                        source_venue_key = norm(source_venue)
+                        venue_candidates = [candidate for candidate in candidates if candidate[5] and norm(candidate[5]) == source_venue_key]
+                        if len(venue_candidates) == 1:
+                            candidates = venue_candidates
+                            venue_match_used = True
                     if len(candidates) != 1:
                         if candidates or source_fixture.get("odds"):
                             unmatched.append({
                                 "fixture": f'{source_fixture.get("home")} vs {source_fixture.get("away")}',
                                 "matching_team_pair_count": len(candidates),
                                 "reason": "no_matching_team_pair" if not candidates else "ambiguous_team_pair",
+                                "source_venue": source_venue or None,
                             })
                         continue
 
                     fixture = candidates[0]
                     fixture_id = fixture[0]
                     matched_fixtures.add(fixture_id)
+                    if venue_match_used:
+                        venue_tiebreak_matches += 1
+                    if source_venue and not fixture[5]:
+                        cur.execute("UPDATE public.fixtures SET venue=%s WHERE id=%s AND (venue IS NULL OR btrim(venue)='')", (source_venue, fixture_id))
                     for feed, feed_odds in (source_fixture.get("odds") or {}).items():
                         totals = feed_odds.get("ou") or {}
                         lines = totals.get("lines") or []
@@ -213,6 +228,7 @@ def main() -> None:
         "api_response_timestamp_utc": datetime.fromtimestamp(payload["ts"] / 1000, timezone.utc).isoformat(),
         "source_fixtures_received": len(source_fixtures),
         "bet_gamer_fixtures_matched": len(matched_fixtures),
+        "venue_tiebreak_matches": venue_tiebreak_matches,
         "odds_rows_upserted": len(rows),
         "unmatched_source_fixtures_with_odds": len(unmatched),
         "unmatched_examples": unmatched[:20],

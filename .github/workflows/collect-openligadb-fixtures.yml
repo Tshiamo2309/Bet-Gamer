@@ -7,6 +7,11 @@ on:
         description: "Season start year (2026 means 2026/27)"
         required: true
         default: "2026"
+  push:
+    branches: [main]
+    paths:
+      - "ingestion/collect_openligadb_fixtures.py"
+      - ".github/workflows/collect-openligadb-fixtures.yml"
   schedule:
     - cron: "15 6 * * *"
 

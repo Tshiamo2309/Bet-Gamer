@@ -2,8 +2,9 @@
 """Import delayed public FootballOddsAPI demo totals into Bet Gamer.
 
 The demo feed is 15 minutes delayed. This importer stores only current prices
-for supported .5 goal lines and only links a source fixture when both teams
-and kickoff time match one unique scheduled Bet Gamer fixture.
+for supported .5 goal lines and links a source fixture by exact normalized
+home-versus-away team names when that pairing identifies one unique scheduled
+Bet Gamer fixture. Kickoff times are deliberately not used for matching.
 """
 from __future__ import annotations
 
@@ -24,9 +25,6 @@ API_URL = "https://footballoddsapi.com/v1/odds"
 API_KEY = "demo"
 SOURCE_NAME = "FootballOddsAPI demo"
 SUPPORTED_LINES = {0.5: "0_5", 1.5: "1_5", 2.5: "2_5", 3.5: "3_5", 4.5: "4_5"}
-MATCH_TOLERANCE_SECONDS = 3 * 60 * 60
-
-
 def norm(value: object) -> str:
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
@@ -134,21 +132,14 @@ def main() -> None:
             unmatched = []
             for source_fixture in source_fixtures:
                 try:
-                    source_kickoff = datetime.fromtimestamp(float(source_fixture["kickoff"]) / 1000, timezone.utc)
                     home_key, away_key = team_key(source_fixture.get("home")), team_key(source_fixture.get("away"))
                     candidates = by_teams.get((home_key, away_key), [])
-                    name_match_count = len(candidates)
-                    candidates = [
-                        row for row in candidates
-                        if abs((row[1] - source_kickoff).total_seconds()) <= MATCH_TOLERANCE_SECONDS
-                    ]
                     if len(candidates) != 1:
                         if candidates or source_fixture.get("odds"):
                             unmatched.append({
                                 "fixture": f'{source_fixture.get("home")} vs {source_fixture.get("away")}',
-                                "source_kickoff_utc": source_kickoff.isoformat(),
-                                "candidate_count": len(candidates),
-                                "team_name_matches_before_kickoff_check": name_match_count,
+                                "matching_team_pair_count": len(candidates),
+                                "reason": "no_matching_team_pair" if not candidates else "ambiguous_team_pair",
                             })
                         continue
 
@@ -211,8 +202,8 @@ def main() -> None:
 
     unmatched.sort(
         key=lambda item: (
-            item.get("team_name_matches_before_kickoff_check", 0) == 0,
-            -item.get("team_name_matches_before_kickoff_check", 0),
+            item.get("matching_team_pair_count", 0) == 0,
+            -item.get("matching_team_pair_count", 0),
         )
     )
     report = {

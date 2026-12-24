@@ -56,7 +56,7 @@ def build_pre_match_features(df: pd.DataFrame) -> pd.DataFrame:
     for match_date, day in df.groupby("match_date", sort=True):
         day_rows = []
         # All fixtures on the same date are featurised before any result from that date is added.
-        for row in day.itertuples(index=False):
+        for row in day.itertuples():
             comp = (row.country, row.competition)
             home_key = (*comp, row.home_team)
             away_key = (*comp, row.away_team)

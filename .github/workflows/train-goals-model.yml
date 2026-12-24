@@ -27,14 +27,27 @@ jobs:
         run: python -m pip install -r training/requirements.txt
       - name: Test prediction probability calculations
         run: python -m unittest discover -s training/tests -v
+      - name: Install read-only fixture validation driver
+        run: python -m pip install "psycopg[binary]==3.2.9"
+      - name: Revalidate staged fixture candidates (read-only)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+        run: python ingestion/validate_staged_fixtures.py
       - name: Train and evaluate using read-only historical data
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python training/train_goals_model.py
-      - name: Upload model and evaluation report
+      - name: Generate read-only staged fixture prediction preview
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python training/generate_staged_fixture_preview.py
+      - name: Upload model, evaluation and prediction preview
         uses: actions/upload-artifact@v4
         with:
           name: bet-gamer-goals-model
-          path: training_artifacts/
+          path: |
+            training_artifacts/
+            prediction_preview_artifacts/
+            fixture_validation_artifacts/
           if-no-files-found: error
           retention-days: 30

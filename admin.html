@@ -77,7 +77,7 @@
       <div class="footer">BET GAMER ASSESSMENT STUDIO · PRIVATE ADMINISTRATION WORKSPACE</div>
     </section>
     <section class="view" id="view-create"><div class="welcome"><div><div class="eyebrow">Create and assemble</div><h1>Assessment Studio</h1><p>Choose an assessment format. Generation workflows will be added as the engine is developed.</p></div></div><div class="grid">
-      <div class="stat"><div class="stat-icon">✎</div><div class="stat-value" style="font-size:16px">Activities</div><div class="stat-note">Classroom and topic practice</div></div>
+      <div class="stat"><div class="stat-icon">✎</div><div class="stat-value" style="font-size:16px">Activities</div><div class="stat-note">Classroom and topic practice</div><label for="activityTopic" style="display:block;margin-top:15px;font-size:10px;font-weight:750;color:#526158">Select a topic</label><select id="activityTopic" style="display:block;width:100%;margin-top:6px;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:11px"><option value="">Choose a topic</option><option value="companies-ledger-accounts">Companies: Ledger Accounts</option></select><div id="activityTopicStatus" aria-live="polite" style="margin-top:8px;font-size:9px;color:var(--muted)">One topic currently available.</div></div>
       <div class="stat"><div class="stat-icon">▤</div><div class="stat-value" style="font-size:16px">SBA tasks</div><div class="stat-note">Reports, projects and investigations</div></div>
       <div class="stat"><div class="stat-icon">◷</div><div class="stat-value" style="font-size:16px">Controlled tests</div><div class="stat-note">Formal timed assessments</div></div>
       <div class="stat"><div class="stat-icon">▣</div><div class="stat-value" style="font-size:16px">Examinations</div><div class="stat-note">Paper 1 and Paper 2</div></div>
@@ -103,6 +103,11 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
 let toastTimer;function notify(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2600)}
 document.querySelectorAll('[data-toast]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.toast)));
 document.getElementById('helpBtn').addEventListener('click',()=>notify('Assessment Studio: use the sidebar to navigate the development workspace.'));
+const activityTopic=document.getElementById('activityTopic');
+const activityTopicStatus=document.getElementById('activityTopicStatus');
+activityTopic.addEventListener('change',()=>{
+  activityTopicStatus.textContent=activityTopic.value==='companies-ledger-accounts'?'Selected topic: Companies: Ledger Accounts.':'One topic currently available.';
+});
 // Standalone assessment workspace: do not redirect to the main Bet Gamer dashboard.
 document.body.dataset.authenticated='true';
 </script>

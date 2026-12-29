@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'admin.html'
       - 'dashboard/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:

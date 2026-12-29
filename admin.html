@@ -103,9 +103,8 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
 let toastTimer;function notify(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2600)}
 document.querySelectorAll('[data-toast]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.toast)));
 document.getElementById('helpBtn').addEventListener('click',()=>notify('Assessment Studio: use the sidebar to navigate the development workspace.'));
-async function guard(){const{data:{session}}=await db.auth.getSession();if(!session){window.location.replace(new URL('./index.html',window.location.href).href);return}document.body.dataset.authenticated='true'}
-db.auth.onAuthStateChange((_event,session)=>{if(!session)window.location.replace(new URL('./index.html',window.location.href).href)});
-guard();
+// Standalone assessment workspace: do not redirect to the main Bet Gamer dashboard.
+document.body.dataset.authenticated='true';
 </script>
 </body>
 </html>

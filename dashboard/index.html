@@ -56,7 +56,7 @@
  <div class="heading"><div><h2>Model report</h2><p>Rolling competition baseline using the 150 most recent completed results before each fixture.</p></div></div>
  <section class="panel"><h3>Historical holdout performance</h3><p class="smallnote">The rolling baseline outperformed the tested team-strength Poisson approach in the League One and League Two chronological holdout. Brier score: lower is better.</p><div class="tablewrap"><table><thead><tr><th>Competition</th><th>Over 0.5</th><th>Over 1.5</th><th>Over 2.5</th><th>Over 3.5</th><th>Over 4.5</th></tr></thead><tbody><tr><td>League One</td><td>0.0661</td><td>0.1956</td><td>0.2524</td><td>0.1939</td><td>0.1099</td></tr><tr><td>League Two</td><td>0.0726</td><td>0.2001</td><td>0.2502</td><td>0.1898</td><td>0.1043</td></tr></tbody></table></div><div class="notice">League One and League Two probabilities use the historically tested baseline. Only League One and League Two have completed chronological holdout validation for this baseline. Predictions in the other competitions are provisional estimates until their own league-specific backtests are completed. All displayed percentages are estimates, not guarantees or betting recommendations.</div></section>
 </section>
-</main></div><div class="foot">BET GAMER · Private dashboard · Model probabilities only · Data attribution: OpenFootball (CC0), Football Charts (CC BY 4.0), 11footy (CC BY-NC 4.0), football-results-dataset by ddevetak (CC BY 4.0) · EFL and weekend fixtures manually verified against published league and fixture listings</div></div>
+</main></div><div class="foot">BET GAMER · Private dashboard · Model probabilities only · Fixture refresh: OpenFootball daily; Football-Data.co.uk twice weekly within source limits; Eerste Divisie manually verified · Date-only fixtures are shown when exact kickoff time is unavailable · Data attribution: OpenFootball (CC0), Football Charts (CC BY 4.0), 11footy (CC BY-NC 4.0), football-results-dataset by ddevetak (CC BY 4.0)</div></div>
 <script type="module">
 import{createClient}from'https://esm.sh/@supabase/supabase-js@2.121.0';
 const db=createClient('https://dqoiuavegwcgyhxakrhu.supabase.co','sb_publishable_ROnQWOJbdTgOO3FFgiAw-A_AetT3LBy');
@@ -88,7 +88,15 @@ async function loadData(){
     }
     return all;
    }));
-   preds=results.flat().filter(p=>p.fixture&&p.fixture.match_date>=today&&(!p.fixture.kickoff_at||new Date(p.fixture.kickoff_at)>new Date()));
+   const latestBySelection=new Map();
+   for(const p of results.flat()){
+    if(!p.fixture||p.fixture.match_date<today||(p.fixture.kickoff_at&&new Date(p.fixture.kickoff_at)<=new Date()))continue;
+    const key=p.fixture_id+':'+p.market,prior=latestBySelection.get(key);
+    const currentTime=Date.parse(p.calculated_at||'1970-01-01T00:00:00Z');
+    const priorTime=prior?Date.parse(prior.calculated_at||'1970-01-01T00:00:00Z'):-1;
+    if(!prior||currentTime>priorTime||(currentTime===priorTime&&p.model_version==='rolling_competition_baseline_150_v1'))latestBySelection.set(key,p);
+   }
+   preds=[...latestBySelection.values()];
    oddsByFixtureMarket=new Map();loadedOddsMarkets=new Set();
    await loadOddsForMarket('over_2_5');
    await loadOddsForMarket($('marketFilter').value);

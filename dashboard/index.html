@@ -74,22 +74,31 @@ $('logout').onclick=()=>db.auth.signOut();$('refresh').onclick=loadData;$('model
 function show(){$('login').classList.toggle('hidden',!!user);$('app').classList.toggle('hidden',!user);if(user)page('home')}
 async function boot(){const{data:{session}}=await db.auth.getSession();user=session?.user||null;show();db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show();if(user)loadData()});if(user)loadData()}
 async function loadData(){
- if(!user)return;$('updated').textContent='Refreshing…';
- const now=new Date().toISOString();
- try{
-  const results=await Promise.all(markets.map(m=>db.from('predictions').select('id,fixture_id,market,predicted_probability,model_version,calculated_at,fixture:fixtures!inner(id,kickoff_at,match_status,home:teams!fixtures_home_team_id_fkey(team_name),away:teams!fixtures_away_team_id_fkey(team_name),competition:competitions!fixtures_competition_id_fkey(competition_name))').eq('market',m).eq('fixture.match_status','scheduled').gt('fixture.kickoff_at',now).order('predicted_probability',{ascending:false}).limit(1000)));
-  const failed=results.find(x=>x.error);if(failed)throw failed.error;
-  preds=results.flatMap(x=>x.data||[]).filter(p=>p.fixture&&p.fixture.kickoff_at&&new Date(p.fixture.kickoff_at)>new Date());
-  oddsByFixtureMarket=new Map();loadedOddsMarkets=new Set();
-  await loadOddsForMarket('over_2_5');
-  await loadOddsForMarket($('marketFilter').value);
-  $('upcoming').textContent=new Set(preds.map(p=>p.fixture_id)).size;
-  $('predCount').textContent=preds.length.toLocaleString('en-ZA');
-  $('updated').textContent='Updated '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
-  renderTop();renderRankings();renderMultibet();
- }catch(err){$('updated').textContent='Could not load';['topOver05','topOver15','topOver25','topOver35','topOver45'].forEach(id=>$(id).innerHTML='<div class="empty"><b>Could not load rankings</b>'+esc(err.message||err)+'</div>');$('rankTable').innerHTML='<div class="empty">Please refresh and try again.</div>';}
+  if(!user)return;$('updated').textContent='Refreshing…';
+  const today=new Date().toISOString().slice(0,10);
+  try{
+   const results=await Promise.all(markets.map(async m=>{
+    let all=[],from=0;
+    while(true){
+     const{data,error}=await db.from('predictions').select('id,fixture_id,market,predicted_probability,model_version,calculated_at,fixture:fixtures!inner(id,kickoff_at,match_date,match_status,home:teams!fixtures_home_team_id_fkey(team_name),away:teams!fixtures_away_team_id_fkey(team_name),competition:competitions!fixtures_competition_id_fkey(competition_name))').eq('market',m).eq('fixture.match_status','scheduled').gte('fixture.match_date',today).order('predicted_probability',{ascending:false}).range(from,from+999);
+     if(error)throw error;
+     all.push(...(data||[]));
+     if(!data||data.length<1000)break;
+     from+=1000;
+    }
+    return all;
+   }));
+   preds=results.flat().filter(p=>p.fixture&&p.fixture.match_date>=today&&(!p.fixture.kickoff_at||new Date(p.fixture.kickoff_at)>new Date()));
+   oddsByFixtureMarket=new Map();loadedOddsMarkets=new Set();
+   await loadOddsForMarket('over_2_5');
+   await loadOddsForMarket($('marketFilter').value);
+   $('upcoming').textContent=new Set(preds.map(p=>p.fixture_id)).size;
+   $('predCount').textContent=preds.length.toLocaleString('en-ZA');
+   $('updated').textContent='Updated '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
+   renderTop();renderRankings();renderMultibet();
+  }catch(err){$('updated').textContent='Could not load';['topOver05','topOver15','topOver25','topOver35','topOver45'].forEach(id=>$(id).innerHTML='<div class="empty"><b>Could not load rankings</b>'+esc(err.message||err)+'</div>');$('rankTable').innerHTML='<div class="empty">Please refresh and try again.</div>';}
 }
-function fixtureText(p){const f=p.fixture||{};return '<b>'+esc(f.home?.team_name||'Home')+' vs '+esc(f.away?.team_name||'Away')+'</b><div class="sub">'+esc(f.competition?.competition_name||'Competition')+' · '+new Date(f.kickoff_at).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'})+'</div>'}
+function fixtureText(p){const f=p.fixture||{};const when=f.kickoff_at?new Date(f.kickoff_at).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'}):dateLabel(f.match_date)+' · kickoff time pending';return '<b>'+esc(f.home?.team_name||'Home')+' vs '+esc(f.away?.team_name||'Away')+'</b><div class="sub">'+esc(f.competition?.competition_name||'Competition')+' · '+esc(when)+'</div>'}
 async function loadOddsForMarket(m){if(loadedOddsMarkets.has(m)||!preds.length)return;const ids=[...new Set(preds.map(p=>p.fixture_id))];if(!ids.length)return;for(let from=0;from<20000;from+=1000){const{data,error}=await db.from('bookmaker_odds').select('fixture_id,bookmaker,market,decimal_odds,captured_at').in('fixture_id',ids).eq('market',m).order('captured_at',{ascending:false}).order('decimal_odds',{ascending:false}).range(from,from+999);if(error){console.warn('Odds could not be loaded:',error.message);break}for(const q of data||[]){const key=q.fixture_id+':'+q.market;if(!oddsByFixtureMarket.has(key))oddsByFixtureMarket.set(key,q)}if(!data||data.length<1000)break}loadedOddsMarkets.add(m)}
 function fixtureKey(p){return p.fixture_id+':'+p.market}
 function loadSelected(){try{return JSON.parse(localStorage.getItem('bg_selected_fixtures')||'[]')}catch{return []}}
@@ -109,9 +118,10 @@ async function loadBets(){const host=$('betsHistory');if(!host||!user)return;con
 
 function dateKey(value){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));const get=t=>parts.find(p=>p.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function dateLabel(key){return new Date(key+'T12:00:00+02:00').toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg',weekday:'long',day:'numeric',month:'long',year:'numeric'})}
-function syncDateOptions(){const select=$('dateFilter');const previous=select.value;const dates=[...new Set(preds.filter(p=>p.fixture?.kickoff_at).map(p=>dateKey(p.fixture.kickoff_at)))].sort();select.innerHTML='<option value="all">All upcoming dates</option>'+dates.map(d=>'<option value="'+d+'">'+esc(dateLabel(d))+'</option>').join('');if(!dates.length){select.innerHTML='<option value="">No fixture dates available</option>';return}select.value=previous==='all'||dates.includes(previous)?previous:'all'}
-function renderRankings(){syncDateOptions();const m=$('marketFilter').value;const selectedDate=$('dateFilter').value;const rows=preds.filter(p=>p.market===m&&p.fixture?.kickoff_at&&(selectedDate==='all'||dateKey(p.fixture.kickoff_at)===selectedDate)).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability));$('rankTable').innerHTML=tableHtml(rows);bindSelectButtons();$('rankCount').textContent=rows.length?(selectedDate==='all'?rows.length+' upcoming fixtures across all available dates':rows.length+' fixtures on '+dateLabel(selectedDate))+' ranked by '+marketLabel(m)+' probability.':''}
+function syncDateOptions(){const select=$('dateFilter');const previous=select.value;const dates=[...new Set(preds.map(p=>p.fixture?.match_date||(p.fixture?.kickoff_at?dateKey(p.fixture.kickoff_at):null)).filter(Boolean))].sort();select.innerHTML='<option value="all">All upcoming dates</option>'+dates.map(d=>'<option value="'+d+'">'+esc(dateLabel(d))+'</option>').join('');if(!dates.length){select.innerHTML='<option value="">No fixture dates available</option>';return}select.value=previous==='all'||dates.includes(previous)?previous:'all'}
+function renderRankings(){syncDateOptions();const m=$('marketFilter').value;const selectedDate=$('dateFilter').value;const rows=preds.filter(p=>p.market===m&&p.fixture?.match_date&&(selectedDate==='all'||p.fixture.match_date===selectedDate)).sort((a,b)=>Number(b.predicted_probability)-Number(a.predicted_probability));$('rankTable').innerHTML=tableHtml(rows);bindSelectButtons();$('rankCount').textContent=rows.length?(selectedDate==='all'?rows.length+' upcoming fixtures across all available dates':rows.length+' fixtures on '+dateLabel(selectedDate))+' ranked by '+marketLabel(m)+' probability.':''}
 boot();
+ setInterval(()=>{if(user)loadData()},15*60*1000);
 </script>
 </body>
 </html>
